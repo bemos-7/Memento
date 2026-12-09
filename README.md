@@ -75,8 +75,11 @@ python3 web/serve.py
 curl -X POST http://127.0.0.1:8000/api/gifts \
   -H 'Content-Type: application/json' \
   -H "X-Owner-Key: $(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" \
-  -d '{"recipient":"Аня","message":"Спасибо за этот год.","durationSeconds":60}'
+  -d '{"recipient":"Аня","sender":"Мира","message":"Спасибо за этот год.","durationSeconds":60}'
 ```
+
+`sender` («от кого») необязателен: без него подарок выглядит как раньше, с ним под
+посланием появляется подпись. Длина — как у имени получателя (по умолчанию 80).
 
 Ответ:
 
@@ -85,6 +88,7 @@ curl -X POST http://127.0.0.1:8000/api/gifts \
   "gift": {
     "id": "6evQcNeK88pW",
     "recipient": "Аня",
+    "sender": "Мира",
     "message": "Спасибо за этот год.",
     "durationSeconds": 60,
     "createdAt": "2026-12-09T22:07:06.543Z",
@@ -116,8 +120,8 @@ curl -X POST http://127.0.0.1:8000/api/gifts \
   роза выглядит ровно как раньше. Кнопка «смотреть розу» на экране подарка
   убирает текст и оставляет цветок с компактным серверным отсчётом внизу.
 - **Неизменяемость.** Нет маршрута редактирования, а SQLite-триггер запрещает
-  `UPDATE` полей `recipient`, `message`, `duration_seconds`, `created_at`,
-  `expires_at`. Меняется только `completed_at_ms`.
+  `UPDATE` полей `sender`, `recipient`, `message`, `duration_seconds`,
+  `created_at`, `expires_at`. Меняется только `completed_at_ms`.
 - **Архив без аккаунта.** Браузер генерирует 256-битный ключ владельца и хранит
   его в `localStorage`; сервер хранит только SHA-256. По этому ключу
   `/api/memories` отдаёт живые и завершённые подарки. Получателю ключ не нужен.

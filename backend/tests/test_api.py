@@ -50,6 +50,46 @@ def test_create_and_read_gift(client, owner_key):
     assert "owner" not in body
 
 
+def test_sender_is_optional(client, owner_key):
+    anonymous = create(client, owner_key).json()["gift"]
+    assert anonymous["sender"] == ""
+
+    signed = create(client, owner_key, sender="Мира").json()["gift"]
+    assert signed["sender"] == "Мира"
+    fetched = client.get(f"/api/gifts/{signed['id']}").json()["gift"]
+    assert fetched["sender"] == "Мира"
+
+    explicit_null = create(client, owner_key, sender=None).json()["gift"]
+    assert explicit_null["sender"] == ""
+
+
+def test_sender_is_cleaned(client, owner_key):
+    gift = create(client, owner_key, sender="  Мира   Ли  ").json()["gift"]
+    assert gift["sender"] == "Мира Ли"
+
+
+def test_rejects_overlong_sender(client, owner_key):
+    response = create(client, owner_key, sender="x" * 200)
+    assert response.status_code == 422
+
+
+def test_sender_is_immutable_at_database_level(client, owner_key):
+    gift = create(client, owner_key, sender="Мира").json()["gift"]
+
+    with connect() as conn:
+        try:
+            conn.execute(
+                "UPDATE gifts SET sender = 'other' WHERE id = ?", (gift["id"],)
+            )
+        except sqlite3.DatabaseError as exc:
+            assert "immutable" in str(exc)
+        else:  # pragma: no cover - the trigger must always fire
+            raise AssertionError("sender update was allowed")
+
+    fetched = client.get(f"/api/gifts/{gift['id']}").json()["gift"]
+    assert fetched["sender"] == "Мира"
+
+
 def test_test_lifetimes_are_allowed(client, owner_key):
     for seconds in (60, 120):
         response = create(client, owner_key, durationSeconds=seconds)

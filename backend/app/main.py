@@ -232,6 +232,7 @@ def create_gift(
         recipient=payload.recipient,
         message=payload.message,
         duration_seconds=payload.duration_seconds,
+        sender=payload.sender,
     )
     logger.info(
         "gift %s created (%ss, recipient=%r)", gift["id"], gift["durationSeconds"], gift["recipient"]

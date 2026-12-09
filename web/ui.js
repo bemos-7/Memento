@@ -249,6 +249,11 @@ function renderCreate() {
         <input class="input" id="recipient" name="recipient" type="text" maxlength="${maxRecipient}"
                placeholder="имя или обращение" enterkeyhint="next" required>
       </label>
+      <label class="field" for="sender">
+        <span class="field-label"><span>от кого</span><span class="counter">необязательно</span></span>
+        <input class="input" id="sender" name="sender" type="text" maxlength="${maxRecipient}"
+               placeholder="ваше имя или подпись" enterkeyhint="next">
+      </label>
       <label class="field" for="message">
         <span class="field-label"><span>послание</span><span class="counter" id="message-count">0 / ${maxMessage}</span></span>
         <textarea class="textarea" id="message" name="message" maxlength="${maxMessage}"
@@ -272,6 +277,7 @@ function renderCreate() {
 
   const form = body.querySelector("#gift-form");
   const recipient = body.querySelector("#recipient");
+  const sender = body.querySelector("#sender");
   const message = body.querySelector("#message");
   const recipientCount = body.querySelector("#recipient-count");
   const messageCount = body.querySelector("#message-count");
@@ -319,6 +325,7 @@ function renderCreate() {
   });
 
   recipient.addEventListener("input", () => { syncCounts(); clearError(); });
+  sender.addEventListener("input", clearError);
   message.addEventListener("input", () => { syncCounts(); clearError(); });
 
   api.getConfig().then((cfg) => {
@@ -327,6 +334,7 @@ function renderCreate() {
     if (cfg.maxRecipientLength) {
       maxRecipient = cfg.maxRecipientLength;
       recipient.maxLength = maxRecipient;
+      sender.maxLength = maxRecipient;
     }
     if (cfg.maxMessageLength) {
       maxMessage = cfg.maxMessageLength;
@@ -341,6 +349,7 @@ function renderCreate() {
     if (busy) return;
 
     const name = recipient.value.trim();
+    const from = sender.value.trim();
     const text = message.value.trim();
     if (!name) return showError("Укажите, для кого этот подарок.");
     if (name.length > maxRecipient) return showError(`Имя длиннее ${maxRecipient} символов.`);
@@ -356,11 +365,13 @@ function renderCreate() {
     label.textContent = "создаём…";
 
     try {
-      const data = await api.createGift({
+      const payload = {
         recipient: name,
         message: text,
         durationSeconds: selected,
-      });
+      };
+      if (from) payload.sender = from;
+      const data = await api.createGift(payload);
       if (!alive) return;
       renderShare(data.gift);
     } catch (error) {
@@ -393,6 +404,7 @@ function renderCreate() {
         </div>
         <div class="share-meta">
           <span>для <b>${esc(gift.recipient)}</b></span>
+          ${gift.sender ? `<span>от <b>${esc(gift.sender)}</b></span>` : ""}
           <span>живёт <b>${esc(durationLabel(gift.durationSeconds, preselected))}</b></span>
           <span>до <b>${esc(formatDateTime(gift.expiresAt))}</b></span>
         </div>
@@ -523,6 +535,7 @@ function renderGift(id) {
         <span class="dot"></span><span>${completed ? "подарок завершён" : "подарок живёт"}</span>
       </div>
       <h1 class="gift-for">подарок для <b>${esc(data.recipient)}</b></h1>
+      ${data.sender ? `<p class="gift-from">от <b>${esc(data.sender)}</b></p>` : ""}
       <p class="gift-message">${esc(data.message)}</p>
       <div class="countdown-block">
         <div class="countdown-label">

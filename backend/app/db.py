@@ -17,6 +17,7 @@ _SCHEMA = """
 CREATE TABLE IF NOT EXISTS gifts (
     id               TEXT PRIMARY KEY,
     owner_hash       TEXT NOT NULL,
+    sender           TEXT NOT NULL DEFAULT '',
     recipient        TEXT NOT NULL,
     message          TEXT NOT NULL,
     message_hash     TEXT NOT NULL,
@@ -43,11 +44,15 @@ CREATE INDEX IF NOT EXISTS idx_gifts_expiry
 CREATE INDEX IF NOT EXISTS idx_gifts_completed
     ON gifts (owner_hash, completed_at_ms DESC)
     WHERE completed_at_ms IS NOT NULL;
+"""
 
--- A gift, once sent, is a record. Only the lifecycle timestamp may change.
-CREATE TRIGGER IF NOT EXISTS gifts_content_immutable
+# A gift, once sent, is a record. Only the lifecycle timestamp may change.
+_TRIGGER = """
+DROP TRIGGER IF EXISTS gifts_content_immutable;
+
+CREATE TRIGGER gifts_content_immutable
 BEFORE UPDATE OF
-    id, owner_hash, recipient, message, message_hash,
+    id, owner_hash, sender, recipient, message, message_hash,
     duration_seconds, created_at_ms, expires_at_ms, seed
 ON gifts
 BEGIN
@@ -67,6 +72,13 @@ def _ensure_parent_dir(path: str) -> None:
         os.makedirs(parent, exist_ok=True)
 
 
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Bring older databases up to the current schema without losing gifts."""
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(gifts)")}
+    if "sender" not in columns:
+        conn.execute("ALTER TABLE gifts ADD COLUMN sender TEXT NOT NULL DEFAULT ''")
+
+
 def init_db() -> None:
     """Create the database file and schema once per process."""
     global _initialized
@@ -84,6 +96,8 @@ def init_db() -> None:
             conn.execute("PRAGMA synchronous = NORMAL")
             conn.execute("PRAGMA foreign_keys = ON")
             conn.executescript(_SCHEMA)
+            _migrate(conn)
+            conn.executescript(_TRIGGER)
             conn.commit()
         finally:
             conn.close()

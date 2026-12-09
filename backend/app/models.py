@@ -40,6 +40,7 @@ class GiftCreate(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     recipient: str = Field(alias="recipient")
+    sender: str = Field(default="", alias="sender")
     message: str = Field(alias="message")
     duration_seconds: int = Field(alias="durationSeconds")
 
@@ -52,6 +53,21 @@ class GiftCreate(BaseModel):
         if len(text) > settings.max_recipient_length:
             raise ValueError(
                 f"recipient must be at most {settings.max_recipient_length} characters"
+            )
+        return text
+
+    @field_validator("sender", mode="before")
+    @classmethod
+    def _sender(cls, value) -> str:
+        # "from whom" is optional: an empty or missing value simply means no signature
+        if value is None:
+            return ""
+        if not isinstance(value, str):
+            raise ValueError("sender must be a string")
+        text = clean_recipient(value)
+        if len(text) > settings.max_recipient_length:
+            raise ValueError(
+                f"sender must be at most {settings.max_recipient_length} characters"
             )
         return text
 

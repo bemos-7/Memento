@@ -62,6 +62,7 @@ def gift_payload(row: sqlite3.Row, now: int) -> dict:
     return {
         "id": row["id"],
         "recipient": row["recipient"],
+        "sender": row["sender"],
         "message": row["message"],
         "durationSeconds": duration,
         "createdAt": iso(created),
@@ -99,6 +100,7 @@ def create_gift(
     recipient: str,
     message: str,
     duration_seconds: int,
+    sender: str = "",
 ) -> dict:
     stamp = now_ms()
     seed = secrets.randbits(31)
@@ -113,14 +115,15 @@ def create_gift(
                 conn.execute(
                     """
                     INSERT INTO gifts (
-                        id, owner_hash, recipient, message, message_hash,
+                        id, owner_hash, sender, recipient, message, message_hash,
                         duration_seconds, created_at_ms, expires_at_ms,
                         completed_at_ms, seed
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
                     """,
                     (
                         gift_id,
                         hashed_owner,
+                        sender,
                         recipient,
                         message,
                         digest,

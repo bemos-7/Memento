@@ -49,6 +49,7 @@ const ERROR_MAP = {
   "Gift not found.": "Подарок не найден.",
   "Too many requests. Please slow down.": "Слишком много запросов. Попробуйте позже.",
   "A valid X-Owner-Key header is required.": "Не удалось подтвердить доступ к архиву.",
+  "Extra inputs are not permitted": "Сервер не принял одно из полей. Обновите страницу и попробуйте снова.",
 };
 
 function humanize(raw) {
