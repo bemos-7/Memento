@@ -376,6 +376,10 @@ function renderCreate() {
   function renderShare(gift) {
     const link = giftUrl(gift.id);
     const preselected = durations;
+    // Keep the address bar on the gift so a reload never loses the new link.
+    if (normalizePath(location.pathname) !== `/gift/${gift.id}`) {
+      history.replaceState({ gift: gift.id }, "", `/gift/${gift.id}`);
+    }
     setTitle(`Memento — подарок для ${gift.recipient}`);
     body.innerHTML = `
       <div class="kicker">подарок создан</div>
