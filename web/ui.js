@@ -426,6 +426,7 @@ function renderGift(id) {
   panel.classList.add("is-gift");
   body.innerHTML = '<div class="state-line">подарок собирается</div>';
 
+  const app = document.getElementById("app");
   let alive = true;
   let gift = null;
   let offset = 0;
@@ -433,6 +434,10 @@ function renderGift(id) {
   let pollTimer = 0;
   let refreshing = false;
   let lastCompletionFetch = 0;
+  let focusToggle = null;
+  let focusOpen = null;
+  let focusTime = null;
+  let focused = false;
 
   const link = giftUrl(id);
 
@@ -440,6 +445,64 @@ function renderGift(id) {
     if (document.visibilityState === "visible" && gift) refresh();
   };
   document.addEventListener("visibilitychange", onVisible);
+
+  const onKey = (event) => {
+    if (event.key === "Escape" && focused) applyFocus(false);
+  };
+  document.addEventListener("keydown", onKey);
+
+  function applyFocus(next) {
+    focused = Boolean(next);
+    panel.classList.toggle("is-focused", focused);
+    document.body.classList.toggle("gift-focus", focused);
+    if (focusOpen) focusOpen.setAttribute("aria-pressed", String(focused));
+  }
+
+  function ensureFocusControls() {
+    if (focusToggle) return;
+
+    const top = panel.querySelector(".panel-top");
+    const back = top && top.querySelector(".panel-back");
+    if (top && back) {
+      const actions = document.createElement("div");
+      actions.className = "panel-top-actions";
+      top.appendChild(actions);
+      actions.appendChild(back);
+
+      focusOpen = document.createElement("button");
+      focusOpen.type = "button";
+      focusOpen.className = "panel-action";
+      focusOpen.setAttribute("aria-pressed", "false");
+      focusOpen.innerHTML = `
+        <span class="panel-action-dot" aria-hidden="true"></span><span>смотреть розу</span>
+      `;
+      focusOpen.addEventListener("click", () => applyFocus(true));
+      actions.insertBefore(focusOpen, back);
+    }
+
+    focusToggle = document.createElement("button");
+    focusToggle.type = "button";
+    focusToggle.className = "gift-focus-toggle";
+    focusToggle.setAttribute("aria-label", "Вернуть текст подарка");
+    focusToggle.innerHTML = `
+      <span class="gift-focus-time" data-focus-time>—</span>
+      <span class="gift-focus-sep" aria-hidden="true"></span>
+      <span class="gift-focus-label">вернуть текст</span>
+    `;
+    focusToggle.addEventListener("click", () => applyFocus(false));
+    focusTime = focusToggle.querySelector("[data-focus-time]");
+    app.appendChild(focusToggle);
+  }
+
+  function dropFocusControls() {
+    applyFocus(false);
+    [focusToggle, focusOpen].forEach((element) => {
+      if (element && element.parentNode) element.parentNode.removeChild(element);
+    });
+    focusToggle = null;
+    focusOpen = null;
+    focusTime = null;
+  }
 
   function stopTimers() {
     window.clearInterval(tickTimer);
@@ -512,6 +575,11 @@ function renderGift(id) {
     const note = body.querySelector("[data-note]");
     const eyebrow = body.querySelector("[data-eyebrow]");
 
+    if (focusTime) {
+      focusTime.textContent = completed ? "воспоминание" : formatRemaining(remaining);
+      focusToggle.classList.toggle("is-done", completed);
+    }
+
     if (countdown) {
       if (completed) {
         countdown.textContent = "воспоминание";
@@ -558,6 +626,7 @@ function renderGift(id) {
         body.innerHTML = markup(gift);
         attach();
       }
+      ensureFocusControls();
       update();
 
       if (gift.status === "completed") {
@@ -583,6 +652,7 @@ function renderGift(id) {
   }
 
   function renderMissing() {
+    dropFocusControls();
     setTitle("Memento — подарок не найден");
     body.innerHTML = `
       <div class="kicker">подарок не найден</div>
@@ -596,6 +666,7 @@ function renderGift(id) {
   }
 
   function renderLoadError(error) {
+    dropFocusControls();
     body.innerHTML = `
       <div class="kicker">связь прервалась</div>
       <h1 class="panel-title">Не удалось <em>открыть</em> подарок</h1>
@@ -620,6 +691,9 @@ function renderGift(id) {
     alive = false;
     stopTimers();
     document.removeEventListener("visibilitychange", onVisible);
+    document.removeEventListener("keydown", onKey);
+    dropFocusControls();
+    document.body.classList.remove("gift-focus");
   };
 }
 
