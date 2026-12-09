@@ -1,0 +1,59 @@
+name: memento
+
+services:
+  api:
+    build:
+      context: ./backend
+    image: memento-api:1.0.0
+    container_name: memento-api
+    restart: unless-stopped
+    environment:
+      DATABASE_PATH: /data/memento.db
+      # Comma-separated list, no trailing slashes. Add your Cloudflare Pages
+      # origin (and custom domain) here.
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://127.0.0.1:4173,http://localhost:4173}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      RATE_CREATE_PER_HOUR: ${RATE_CREATE_PER_HOUR:-12}
+      RATE_READ_PER_MINUTE: ${RATE_READ_PER_MINUTE:-180}
+      COMPLETION_INTERVAL_SECONDS: ${COMPLETION_INTERVAL_SECONDS:-15}
+      MAX_MESSAGE_LENGTH: ${MAX_MESSAGE_LENGTH:-1200}
+      MAX_RECIPIENT_LENGTH: ${MAX_RECIPIENT_LENGTH:-80}
+      TRUST_PROXY: "true"
+    ports:
+      - "${MEMENTO_PORT:-8000}:8000"
+    volumes:
+      - memento-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Optional: run the Cloudflare Tunnel next to the API.
+  # Enable with `COMPOSE_PROFILES=tunnel` and set CLOUDFLARE_TUNNEL_TOKEN.
+  # The public hostname should point to http://api:8000 inside this stack.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: memento-tunnel
+    restart: unless-stopped
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  memento-data:

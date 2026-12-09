@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildRose } from './rose.js';
 import { createGlyphAtlas, createDotTexture } from './atlas.js';
 import { vertexShader, fragmentShader } from './shaders.js';
+import { initUI } from './ui.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -79,6 +80,7 @@ const uniforms = {
   uScale: { value: 4.0 },
   uPixelRatio: { value: renderer.getPixelRatio() },
   uAtlas: { value: atlas },
+  uWilt: { value: 0 },
 };
 
 const geometry = new THREE.BufferGeometry();
@@ -152,7 +154,11 @@ countEl.textContent = rose.count.toLocaleString('ru-RU');
 const state = {
   progress: 0,
   target: 0,
+  wilt: 0,
+  wiltTarget: 0,
 };
+
+const baseBloom = bloom.strength;
 
 function updateButton() {
   const assembled = state.target > 0.5;
@@ -165,13 +171,20 @@ function toggle() {
   updateButton();
 }
 
+function setWilt(value) {
+  state.wiltTarget = clamp(Number(value) || 0, 0, 1);
+}
+
 btn.addEventListener('click', toggle);
 
 window.addEventListener('keydown', (event) => {
-  if (event.code === 'Space') {
-    event.preventDefault();
-    toggle();
-  }
+  if (event.code !== 'Space') return;
+  if (document.body.classList.contains('is-panel')) return;
+  const target = event.target;
+  const tag = target && target.tagName;
+  if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(tag))) return;
+  event.preventDefault();
+  toggle();
 });
 
 /* pause auto-rotation while the visitor is handling the flower */
@@ -244,10 +257,14 @@ function animate() {
   uniforms.uProgress.value = state.progress;
   uniforms.uTime.value = elapsed;
 
+  state.wilt += (state.wiltTarget - state.wilt) * (1 - Math.exp(-dt * 1.1));
+  uniforms.uWilt.value = state.wilt;
+
   controls.update();
 
   dust.rotation.y += dt * 0.013;
-  dustMaterial.opacity = 0.38 + Math.sin(elapsed * 0.55) * 0.07;
+  dustMaterial.opacity = (0.38 + Math.sin(elapsed * 0.55) * 0.07) * (1 - 0.4 * state.wilt);
+  bloom.strength = baseBloom * (1 - 0.46 * state.wilt);
 
   composer.render();
 }
@@ -255,4 +272,6 @@ function animate() {
 animate();
 
 /* handy for tweaking the composition while developing */
-window.__rose = { camera, controls, scene, state, uniforms, bloom, material };
+window.__rose = { camera, controls, scene, state, uniforms, bloom, material, setWilt };
+
+initUI({ setWilt });

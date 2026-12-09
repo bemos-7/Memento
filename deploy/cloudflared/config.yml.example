@@ -1,0 +1,20 @@
+# Cloudflare Tunnel configuration for running cloudflared on the host
+# (not inside the compose stack). Install cloudflared, copy this file to
+# ~/.cloudflared/config.yml, then:
+#
+#   cloudflared tunnel login
+#   cloudflared tunnel create memento
+#   cloudflared tunnel route dns memento api.example.com
+#   cloudflared tunnel run memento
+#
+# The API container publishes port 8000 on the host, so the service URL is
+# localhost. If cloudflared runs in the compose stack, use http://api:8000
+# and pass CLOUDFLARE_TUNNEL_TOKEN instead of this file.
+
+tunnel: REPLACE_WITH_TUNNEL_UUID
+credentials-file: /etc/cloudflared/REPLACE_WITH_TUNNEL_UUID.json
+
+ingress:
+  - hostname: api.example.com
+    service: http://localhost:8000
+  - service: http_status:404
