@@ -28,8 +28,8 @@
 - **Архив без аккаунта.** Браузер хранит анонимный ключ владельца, а сервер —
   только его хеш. По ключу видны созданные и завершённые подарки, получателю он
   не нужен.
-- **Свой сервер.** FastAPI + SQLite в Docker, Cloudflare Tunnel и статический
-  фронтенд на Cloudflare Pages.
+- **Свой сервер.** FastAPI + SQLite в Docker, встроенный веб-контейнер с nginx,
+  Cloudflare Tunnel и статический фронтенд на Cloudflare Pages.
 
 ## Как это выглядит
 
@@ -74,7 +74,8 @@ web/                статический фронтенд (Cloudflare Pages)
   api.js config.js  клиент API и адрес бэкенда
   serve.py          локальный сервер с SPA-fallback и прокси /api
 docs/               скриншоты для README
-docker-compose.yml  API + том данных + опциональный cloudflared
+deploy/             nginx.conf для веб-контейнера и пример cloudflared
+docker-compose.yml  API + web + том данных + опциональный cloudflared
 ```
 
 ## Локальный запуск
@@ -191,13 +192,22 @@ curl -X POST http://127.0.0.1:8000/api/gifts \
 
 ```bash
 cp .env.example .env
-# отредактируйте ALLOWED_ORIGINS под ваш домен Pages
+# при необходимости отредактируйте ALLOWED_ORIGINS под ваш домен Pages
 docker compose up -d --build
 curl http://127.0.0.1:8000/api/health
 ```
 
-SQLite лежит в именованном томе `memento-data`. Контейнер работает не от root,
-с `read_only`, без capabilities.
+После старта:
+
+- сайт целиком — <http://127.0.0.1:8080> (nginx раздаёт `web/` и проксирует
+  `/api` на API-контейнер);
+- API — <http://127.0.0.1:8000>;
+- проверка — <http://127.0.0.1:8000/api/health>.
+
+SQLite лежит в именованном томе `memento-data`. API-контейнер работает не от
+root, с `read_only`, без capabilities; веб-контейнер — тоже read-only и без
+capabilities. `web/` смонтирован в nginx, поэтому правки фронтенда подхватываются
+без пересборки, а для изменений бэкенда нужен `docker compose up -d --build`.
 
 **Portainer на UmbrelOS:**
 
@@ -206,8 +216,8 @@ SQLite лежит в именованном томе `memento-data`. Конте�
    compose path `docker-compose.yml`.
 3. В **Environment variables** задайте значения из `.env.example`
    (как минимум `ALLOWED_ORIGINS`; при необходимости `ADMIN_API_KEY`).
-4. Deploy the stack. Порт по умолчанию — `8000`.
-5. Проверьте `http://<umbrel-ip>:8000/api/health`.
+4. Deploy the stack. Сайт откроется на `8080`, API — на `8000`.
+5. Проверьте `http://<umbrel-ip>:8080` и `http://<umbrel-ip>:8000/api/health`.
 
 Portainer соберёт образ из `backend/` при первом деплое. Обновление — redeploy
 стека после `git push`.
@@ -222,6 +232,10 @@ Portainer соберёт образ из `backend/` при первом депл
 3. В Portainer добавьте переменные:
    `CLOUDFLARE_TUNNEL_TOKEN=<токен>` и `COMPOSE_PROFILES=tunnel`.
 4. Redeploy. Проверьте `https://api.example.com/api/health`.
+
+Если через туннель нужен весь сайт, а не только API, укажите service
+`http://web:8080`: nginx раздаст `web/` и сам проксирует `/api`. В этом случае
+`apiBase` в `web/config.js` оставьте пустым.
 
 **Вариант B: cloudflared на хосте.** Пример конфига —
 `deploy/cloudflared/config.yml.example`; service указывает на
@@ -259,6 +273,8 @@ Portainer соберёт образ из `backend/` при первом депл
 
 | Переменная | По умолчанию | Смысл |
 | --- | --- | --- |
+| `MEMENTO_PORT` | `8000` | порт API на хосте |
+| `WEB_PORT` | `8080` | порт сайта на хосте |
 | `DATABASE_PATH` | `./data/memento.db` | путь к SQLite |
 | `ALLOWED_ORIGINS` | локальные `:4173` | CORS-allowlist через запятую |
 | `ADMIN_API_KEY` | пусто | включает `/api/admin/stats` |

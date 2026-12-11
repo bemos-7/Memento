@@ -4,7 +4,7 @@ services:
   api:
     build:
       context: ./backend
-    image: memento-api:1.0.0
+    image: memento-api:1.1.0
     container_name: memento-api
     restart: unless-stopped
     environment:
@@ -36,6 +36,34 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  # Static frontend + reverse proxy for /api. This lets the whole app run on a
+  # LAN (or behind a tunnel) without a separate Cloudflare Pages deployment.
+  web:
+    image: nginxinc/nginx-unprivileged:1.27-alpine
+    container_name: memento-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
 
   # Optional: run the Cloudflare Tunnel next to the API.
   # Enable with `COMPOSE_PROFILES=tunnel` and set CLOUDFLARE_TUNNEL_TOKEN.
