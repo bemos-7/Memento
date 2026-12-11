@@ -1,2 +1,4 @@
 # Cloudflare Pages: client-side routes (/create, /memories, /gift/<id>)
-/*    /index.html   200
+/create      /index.html   200
+/memories    /index.html   200
+/gift/*      /index.html   200
