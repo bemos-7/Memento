@@ -43,6 +43,7 @@ export function getOwnerKey() {
 
 const ERROR_MAP = {
   "Value error, unsupported lifetime": "Такой срок жизни недоступен.",
+  "Value error, unsupported color": "Такой цвет розы недоступен.",
   "Value error, message must not be empty": "Послание не может быть пустым.",
   "Value error, recipient must not be empty": "Укажите, для кого подарок.",
   "Request body is too large.": "Послание слишком большое.",

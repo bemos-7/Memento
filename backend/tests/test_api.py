@@ -90,6 +90,63 @@ def test_sender_is_immutable_at_database_level(client, owner_key):
     assert fetched["sender"] == "Мира"
 
 
+def test_color_defaults_to_red(client, owner_key):
+    gift = create(client, owner_key).json()["gift"]
+    assert gift["color"] == "red"
+    fetched = client.get(f"/api/gifts/{gift['id']}").json()["gift"]
+    assert fetched["color"] == "red"
+
+
+def test_every_palette_color_is_accepted(client, owner_key):
+    for color in ("red", "pink", "white", "blue", "purple", "gold"):
+        response = create(client, owner_key, color=color)
+        assert response.status_code == 201, response.text
+        gift = response.json()["gift"]
+        assert gift["color"] == color
+        fetched = client.get(f"/api/gifts/{gift['id']}").json()["gift"]
+        assert fetched["color"] == color
+
+
+def test_color_is_normalised(client, owner_key):
+    gift = create(client, owner_key, color="  BLUE  ").json()["gift"]
+    assert gift["color"] == "blue"
+
+
+def test_rejects_unknown_color(client, owner_key):
+    response = create(client, owner_key, color="chartreuse")
+    assert response.status_code == 422
+
+
+def test_empty_color_falls_back_to_red(client, owner_key):
+    gift = create(client, owner_key, color="   ").json()["gift"]
+    assert gift["color"] == "red"
+
+
+def test_color_is_immutable_at_database_level(client, owner_key):
+    gift = create(client, owner_key, color="blue").json()["gift"]
+
+    with connect() as conn:
+        try:
+            conn.execute(
+                "UPDATE gifts SET color = 'gold' WHERE id = ?", (gift["id"],)
+            )
+        except sqlite3.DatabaseError as exc:
+            assert "immutable" in str(exc)
+        else:  # pragma: no cover - the trigger must always fire
+            raise AssertionError("color update was allowed")
+
+    fetched = client.get(f"/api/gifts/{gift['id']}").json()["gift"]
+    assert fetched["color"] == "blue"
+
+
+def test_config_exposes_the_palette(client):
+    body = client.get("/api/config").json()
+    assert [item["key"] for item in body["colors"]] == [
+        "red", "pink", "white", "blue", "purple", "gold"
+    ]
+    assert all(item["label"] and item["hex"] for item in body["colors"])
+
+
 def test_test_lifetimes_are_allowed(client, owner_key):
     for seconds in (60, 120):
         response = create(client, owner_key, durationSeconds=seconds)

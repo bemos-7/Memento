@@ -626,6 +626,69 @@
   }
   .chip.is-active .test-mark { color: rgba(255, 220, 226, 0.55); border-color: rgba(255, 180, 194, 0.3); }
 
+  /* -------------------------------------------------------- rose colours */
+  .color-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .color-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 13px 8px 9px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    background: rgba(10, 0, 2, 0.2);
+    color: rgba(255, 255, 255, 0.42);
+    font-family: inherit;
+    font-size: 8px;
+    font-weight: 300;
+    letter-spacing: 0.18em;
+    line-height: 1;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.35s ease, border-color 0.35s ease, background 0.35s ease, box-shadow 0.35s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .color-option:hover, .color-option:focus-visible {
+    color: #ffe9ee;
+    border-color: rgba(255, 255, 255, 0.34);
+    outline: none;
+  }
+  .color-option.is-active {
+    color: #fff1f4;
+    border-color: var(--swatch);
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: 0 0 24px -9px var(--swatch), inset 0 0 14px -9px var(--swatch);
+  }
+  .color-dot {
+    display: inline-block;
+    width: 17px;
+    height: 17px;
+    flex: none;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: var(--swatch);
+    box-shadow: 0 0 12px -2px var(--swatch), inset 0 0 5px rgba(255, 255, 255, 0.28);
+    transition: transform 0.35s ease;
+  }
+  .color-option.is-active .color-dot { transform: scale(1.08); }
+
+  .inline-color {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .inline-color i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--swatch);
+    box-shadow: 0 0 8px -1px var(--swatch);
+  }
+
   .form-actions {
     display: flex;
     align-items: center;
@@ -758,6 +821,18 @@
     word-break: break-word;
   }
   .gift-from b { font-weight: 400; font-style: normal; color: rgba(255, 214, 221, 0.9); }
+  .gift-color {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 12px 0 0;
+    font-size: 8px;
+    font-weight: 300;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.32);
+  }
+  .gift-color .color-dot { width: 13px; height: 13px; }
   .gift-message {
     margin: clamp(22px, 4vh, 34px) 0 0;
     font-family: "Cormorant Garamond", Georgia, serif;
@@ -900,6 +975,19 @@
   }
   .memory-top .status { color: rgba(255, 130, 150, 0.66); }
   .memory-top .status.done { color: rgba(255, 255, 255, 0.3); }
+  .memory-date {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .memory-color {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--swatch);
+    box-shadow: 0 0 7px -1px var(--swatch);
+  }
   .memory-name {
     margin-top: 7px;
     font-family: "Cormorant Garamond", Georgia, serif;

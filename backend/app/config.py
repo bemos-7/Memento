@@ -56,6 +56,20 @@ DURATION_CHOICES: tuple[tuple[int, str], ...] = (
 )
 ALLOWED_DURATIONS: frozenset[int] = frozenset(seconds for seconds, _ in DURATION_CHOICES)
 
+# Rose colours offered at creation. ``red`` is the original rose and stays the
+# default for gifts made before the palette existed. The key is stored in the
+# database; label/hex are only used by the picker and the public config route.
+ROSE_COLORS: tuple[dict[str, str], ...] = (
+    {"key": "red", "label": "красный", "hex": "#ff2e52"},
+    {"key": "pink", "label": "розовый", "hex": "#ff8fb8"},
+    {"key": "white", "label": "белый", "hex": "#f6eef0"},
+    {"key": "blue", "label": "синий", "hex": "#5f8dff"},
+    {"key": "purple", "label": "фиолетовый", "hex": "#a86bff"},
+    {"key": "gold", "label": "золотой", "hex": "#ffc65c"},
+)
+ALLOWED_COLORS: frozenset[str] = frozenset(item["key"] for item in ROSE_COLORS)
+DEFAULT_COLOR = "red"
+
 
 class Settings:
     def __init__(self) -> None:
@@ -79,7 +93,7 @@ class Settings:
         self.max_request_bytes: int = _int("MAX_REQUEST_BYTES", 16 * 1024)
         self.admin_api_key: str = os.getenv("ADMIN_API_KEY", "")
         self.service_name: str = "memento-api"
-        self.version: str = "1.0.0"
+        self.version: str = "1.1.0"
 
 
 settings = Settings()

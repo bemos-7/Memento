@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS gifts (
     message          TEXT NOT NULL,
     message_hash     TEXT NOT NULL,
     duration_seconds INTEGER NOT NULL,
+    color            TEXT NOT NULL DEFAULT 'red',
     created_at_ms    INTEGER NOT NULL,
     expires_at_ms    INTEGER NOT NULL,
     completed_at_ms  INTEGER,
@@ -53,7 +54,7 @@ DROP TRIGGER IF EXISTS gifts_content_immutable;
 CREATE TRIGGER gifts_content_immutable
 BEFORE UPDATE OF
     id, owner_hash, sender, recipient, message, message_hash,
-    duration_seconds, created_at_ms, expires_at_ms, seed
+    duration_seconds, color, created_at_ms, expires_at_ms, seed
 ON gifts
 BEGIN
     SELECT RAISE(ABORT, 'gift content is immutable');
@@ -77,6 +78,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
     columns = {row[1] for row in conn.execute("PRAGMA table_info(gifts)")}
     if "sender" not in columns:
         conn.execute("ALTER TABLE gifts ADD COLUMN sender TEXT NOT NULL DEFAULT ''")
+    if "color" not in columns:
+        conn.execute("ALTER TABLE gifts ADD COLUMN color TEXT NOT NULL DEFAULT 'red'")
 
 
 def init_db() -> None:

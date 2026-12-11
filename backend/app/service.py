@@ -7,6 +7,7 @@ import sqlite3
 import time
 from datetime import datetime, timezone
 
+from .config import DEFAULT_COLOR
 from .db import connect
 from .security import message_hash, owner_key_hash
 
@@ -65,6 +66,7 @@ def gift_payload(row: sqlite3.Row, now: int) -> dict:
         "sender": row["sender"],
         "message": row["message"],
         "durationSeconds": duration,
+        "color": row["color"],
         "createdAt": iso(created),
         "expiresAt": iso(expires),
         "completedAt": iso(row["completed_at_ms"]),
@@ -101,6 +103,7 @@ def create_gift(
     message: str,
     duration_seconds: int,
     sender: str = "",
+    color: str = DEFAULT_COLOR,
 ) -> dict:
     stamp = now_ms()
     seed = secrets.randbits(31)
@@ -116,9 +119,9 @@ def create_gift(
                     """
                     INSERT INTO gifts (
                         id, owner_hash, sender, recipient, message, message_hash,
-                        duration_seconds, created_at_ms, expires_at_ms,
+                        duration_seconds, color, created_at_ms, expires_at_ms,
                         completed_at_ms, seed
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
                     """,
                     (
                         gift_id,
@@ -128,6 +131,7 @@ def create_gift(
                         message,
                         digest,
                         duration_seconds,
+                        color,
                         stamp,
                         expires,
                         seed,

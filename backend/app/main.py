@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import __version__, service
-from .config import ALLOWED_DURATIONS, DURATION_CHOICES, settings
+from .config import ALLOWED_DURATIONS, DURATION_CHOICES, ROSE_COLORS, settings
 from .db import connect, init_db
 from .models import GiftCreate
 from .security import (
@@ -208,6 +208,7 @@ def public_config() -> dict:
             {"seconds": seconds, "label": label}
             for seconds, label in DURATION_CHOICES
         ],
+        "colors": [dict(item) for item in ROSE_COLORS],
         "maxMessageLength": settings.max_message_length,
         "maxRecipientLength": settings.max_recipient_length,
         "tests": [60, 120],
@@ -233,9 +234,14 @@ def create_gift(
         message=payload.message,
         duration_seconds=payload.duration_seconds,
         sender=payload.sender,
+        color=payload.color,
     )
     logger.info(
-        "gift %s created (%ss, recipient=%r)", gift["id"], gift["durationSeconds"], gift["recipient"]
+        "gift %s created (%ss, color=%s, recipient=%r)",
+        gift["id"],
+        gift["durationSeconds"],
+        gift["color"],
+        gift["recipient"],
     )
     return {"gift": gift}
 

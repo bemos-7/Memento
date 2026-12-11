@@ -1,6 +1,7 @@
 /* Memento interface: routing, gift creation, countdown and archive. */
 
 import { api, ApiError, giftUrl } from "./api.js";
+import { DEFAULT_COLOR, paletteEntry, paletteFromConfig, roseColorName } from "./palette.js";
 
 const DEFAULT_DURATIONS = [
   { seconds: 60, label: "1 минута" },
@@ -21,7 +22,7 @@ const STAGE_LABEL = {
 
 const HOME_TITLE = "Memento — подарки, которые становятся воспоминаниями";
 
-let rose = { setWilt() {} };
+let rose = { setWilt() {}, setColor() {} };
 let cleanup = null;
 let toastTimer = 0;
 
@@ -157,6 +158,7 @@ function handleRoute() {
   if (path === "/" || path === "") {
     closePanel();
     rose.setWilt(0);
+    rose.setColor(DEFAULT_COLOR);
     setTitle(HOME_TITLE);
     return;
   }
@@ -171,6 +173,7 @@ function handleRoute() {
   if (/^\/create\/?$/.test(path)) {
     document.body.classList.add("is-panel");
     rose.setWilt(0);
+    rose.setColor(DEFAULT_COLOR);
     cleanup = renderCreate();
     return;
   }
@@ -178,12 +181,14 @@ function handleRoute() {
   if (/^\/memories\/?$/.test(path)) {
     document.body.classList.add("is-panel");
     rose.setWilt(0);
+    rose.setColor(DEFAULT_COLOR);
     cleanup = renderMemories();
     return;
   }
 
   document.body.classList.add("is-panel");
   rose.setWilt(0);
+  rose.setColor(DEFAULT_COLOR);
   cleanup = renderNotFound();
 }
 
@@ -234,6 +239,8 @@ function renderCreate() {
   const { body } = openPanel();
   let alive = true;
   let selected = 3600;
+  let palette = paletteFromConfig();
+  let selectedColor = DEFAULT_COLOR;
   let durations = DEFAULT_DURATIONS;
   let maxRecipient = 80;
   let maxMessage = 1200;
@@ -260,6 +267,10 @@ function renderCreate() {
                   placeholder="то, что хочется оставить…" required></textarea>
       </label>
       <div class="field">
+        <span class="field-label"><span>цвет розы</span><span class="counter" id="color-name"></span></span>
+        <div class="color-options" id="color-options" role="group" aria-label="Цвет розы"></div>
+      </div>
+      <div class="field">
         <span class="field-label"><span>сколько живёт</span><span class="counter">серверный отсчёт</span></span>
         <div class="chips" id="duration-chips" role="group" aria-label="Срок жизни подарка"></div>
       </div>
@@ -282,6 +293,8 @@ function renderCreate() {
   const recipientCount = body.querySelector("#recipient-count");
   const messageCount = body.querySelector("#message-count");
   const chips = body.querySelector("#duration-chips");
+  const colorOptions = body.querySelector("#color-options");
+  const colorName = body.querySelector("#color-name");
   const errorBox = body.querySelector("#form-error");
   const submit = body.querySelector("#submit-gift");
   let busy = false;
@@ -300,6 +313,24 @@ function renderCreate() {
   function syncCounts() {
     recipientCount.textContent = `${recipient.value.length} / ${maxRecipient}`;
     messageCount.textContent = `${message.value.length} / ${maxMessage}`;
+  }
+
+  function renderColors() {
+    if (!palette.some((item) => item.key === selectedColor)) {
+      selectedColor = palette[0] ? palette[0].key : DEFAULT_COLOR;
+    }
+    const active = palette.find((item) => item.key === selectedColor) || paletteEntry(selectedColor);
+    if (colorName) colorName.textContent = active.label;
+    colorOptions.innerHTML = palette.map((item) => {
+      const isActive = item.key === selectedColor;
+      return `
+        <button class="color-option${isActive ? " is-active" : ""}" type="button"
+                aria-pressed="${isActive}" aria-label="Роза: ${esc(item.label)}"
+                data-color="${esc(item.key)}" style="--swatch: ${esc(item.hex)}">
+          <span class="color-dot" aria-hidden="true"></span>
+          <span>${esc(item.label)}</span>
+        </button>`;
+    }).join("");
   }
 
   function renderChips() {
@@ -324,6 +355,15 @@ function renderCreate() {
     renderChips();
   });
 
+  colorOptions.addEventListener("click", (event) => {
+    const option = event.target.closest("[data-color]");
+    if (!option) return;
+    selectedColor = paletteEntry(option.dataset.color).key;
+    renderColors();
+    rose.setColor(selectedColor);
+    clearError();
+  });
+
   recipient.addEventListener("input", () => { syncCounts(); clearError(); });
   sender.addEventListener("input", clearError);
   message.addEventListener("input", () => { syncCounts(); clearError(); });
@@ -331,6 +371,11 @@ function renderCreate() {
   api.getConfig().then((cfg) => {
     if (!alive || !cfg) return;
     if (Array.isArray(cfg.durations) && cfg.durations.length) durations = cfg.durations;
+    if (Array.isArray(cfg.colors) && cfg.colors.length) {
+      palette = paletteFromConfig(cfg.colors);
+      renderColors();
+      rose.setColor(selectedColor);
+    }
     if (cfg.maxRecipientLength) {
       maxRecipient = cfg.maxRecipientLength;
       recipient.maxLength = maxRecipient;
@@ -371,6 +416,8 @@ function renderCreate() {
         durationSeconds: selected,
       };
       if (from) payload.sender = from;
+      // Red is the server default, so older APIs keep working unchanged.
+      if (selectedColor !== DEFAULT_COLOR) payload.color = selectedColor;
       const data = await api.createGift(payload);
       if (!alive) return;
       renderShare(data.gift);
@@ -387,6 +434,7 @@ function renderCreate() {
   function renderShare(gift) {
     const link = giftUrl(gift.id);
     const preselected = durations;
+    const paletteColor = paletteEntry(gift.color);
     // Keep the address bar on the gift so a reload never loses the new link.
     if (normalizePath(location.pathname) !== `/gift/${gift.id}`) {
       history.replaceState({ gift: gift.id }, "", `/gift/${gift.id}`);
@@ -405,6 +453,7 @@ function renderCreate() {
         <div class="share-meta">
           <span>для <b>${esc(gift.recipient)}</b></span>
           ${gift.sender ? `<span>от <b>${esc(gift.sender)}</b></span>` : ""}
+          <span>роза <b class="inline-color"><i style="--swatch: ${esc(paletteColor.hex)}" aria-hidden="true"></i>${esc(roseColorName(gift.color))}</b></span>
           <span>живёт <b>${esc(durationLabel(gift.durationSeconds, preselected))}</b></span>
           <span>до <b>${esc(formatDateTime(gift.expiresAt))}</b></span>
         </div>
@@ -427,6 +476,8 @@ function renderCreate() {
   }
 
   renderChips();
+  renderColors();
+  rose.setColor(selectedColor);
   return () => { alive = false; };
 }
 
@@ -526,6 +577,7 @@ function renderGift(id) {
   function markup(data) {
     const completed = data.status === "completed";
     const stage = STAGE_LABEL[data.stage] || STAGE_LABEL[stageFor(0, false)] || "";
+    const paletteColor = paletteEntry(data.color);
     const stamp = completed
       ? `создан <b>${esc(formatDateTime(data.createdAt))}</b><br>завершён <b>${esc(formatDateTime(data.completedAt))}</b> · сохранён в воспоминаниях`
       : `начало <b>${esc(formatDateTime(data.createdAt))}</b><br>финал <b>${esc(formatDateTime(data.expiresAt))}</b> · отсчёт на сервере`;
@@ -536,6 +588,7 @@ function renderGift(id) {
       </div>
       <h1 class="gift-for">подарок для <b>${esc(data.recipient)}</b></h1>
       ${data.sender ? `<p class="gift-from">от <b>${esc(data.sender)}</b></p>` : ""}
+      <p class="gift-color"><span class="color-dot" style="--swatch: ${esc(paletteColor.hex)}" aria-hidden="true"></span>${esc(roseColorName(data.color))} роза</p>
       <p class="gift-message">${esc(data.message)}</p>
       <div class="countdown-block">
         <div class="countdown-label">
@@ -634,6 +687,7 @@ function renderGift(id) {
       const previousStatus = gift ? gift.status : null;
       gift = data.gift;
       offset = parseTime(gift.serverTime) - Date.now();
+      rose.setColor(gift.color);
       setTitle(`Memento — подарок для ${gift.recipient}`);
       if (!previousStatus || previousStatus !== gift.status) {
         body.innerHTML = markup(gift);
@@ -746,6 +800,7 @@ function renderMemories() {
       clamp((Date.now() + offset - parseTime(gift.createdAt)) / Math.max(1, parseTime(gift.expiresAt) - parseTime(gift.createdAt)), 0, 1),
       false,
     );
+    const paletteColor = paletteEntry(gift.color);
     const time = completed
       ? `завершён ${esc(formatDateTime(gift.completedAt))}`
       : `осталось ${formatRemaining(parseTime(gift.expiresAt) - (Date.now() + offset))}`;
@@ -753,8 +808,8 @@ function renderMemories() {
     return `
       <a class="memory" href="/gift/${esc(gift.id)}" data-route>
         <div class="memory-top">
-          <span>${esc(formatDateTime(gift.createdAt))}</span>
-          <span class="status${completed ? " done" : ""}">${esc(STAGE_LABEL[stage] || "")}</span>
+          <span class="memory-date"><i class="memory-color" style="--swatch: ${esc(paletteColor.hex)}" aria-hidden="true"></i>${esc(formatDateTime(gift.createdAt))}</span>
+          <span class="status${completed ? " done" : ""}">${esc(roseColorName(gift.color))} роза · ${esc(STAGE_LABEL[stage] || "")}</span>
         </div>
         <div class="memory-name">${esc(gift.recipient)}</div>
         <div class="memory-excerpt">${esc(gift.message)}</div>

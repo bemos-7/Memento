@@ -7,7 +7,7 @@ import unicodedata
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .config import ALLOWED_DURATIONS, settings
+from .config import ALLOWED_COLORS, ALLOWED_DURATIONS, DEFAULT_COLOR, settings
 
 # Zero-width and bidi-control characters are invisible and only ever useful
 # for spoofing a message. Keep newlines/tabs, drop the rest of the control set.
@@ -43,6 +43,7 @@ class GiftCreate(BaseModel):
     sender: str = Field(default="", alias="sender")
     message: str = Field(alias="message")
     duration_seconds: int = Field(alias="durationSeconds")
+    color: str = Field(default=DEFAULT_COLOR, alias="color")
 
     @field_validator("recipient")
     @classmethod
@@ -89,6 +90,19 @@ class GiftCreate(BaseModel):
         if value not in ALLOWED_DURATIONS:
             raise ValueError("unsupported lifetime")
         return value
+
+    @field_validator("color", mode="before")
+    @classmethod
+    def _color(cls, value) -> str:
+        # A missing/empty colour means the original red rose.
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return DEFAULT_COLOR
+        if not isinstance(value, str):
+            raise ValueError("unsupported color")
+        key = value.strip().lower()
+        if key not in ALLOWED_COLORS:
+            raise ValueError("unsupported color")
+        return key
 
     @model_validator(mode="before")
     @classmethod

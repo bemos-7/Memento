@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildRose } from './rose.js';
 import { createGlyphAtlas, createDotTexture } from './atlas.js';
 import { vertexShader, fragmentShader } from './shaders.js';
+import { DEFAULT_COLOR, paletteEntry } from './palette.js';
 import { initUI } from './ui.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -81,6 +82,12 @@ const uniforms = {
   uPixelRatio: { value: renderer.getPixelRatio() },
   uAtlas: { value: atlas },
   uWilt: { value: 0 },
+  uTintMix: { value: 0 },
+  uTintHue: { value: 0.978 },
+  uTintSat: { value: 1 },
+  uTintVal: { value: 1 },
+  uTintBaseHue: { value: 0.978 },
+  uTintSpread: { value: 1 },
 };
 
 const geometry = new THREE.BufferGeometry();
@@ -110,6 +117,9 @@ scene.add(points);
 const dustCount = 380;
 const dustPositions = new Float32Array(dustCount * 3);
 const dustColors = new Float32Array(dustCount * 3);
+const dustHueOffset = new Float32Array(dustCount);
+const dustLight = new Float32Array(dustCount);
+const dustSpark = new Uint8Array(dustCount);
 const dustColor = new THREE.Color();
 
 for (let i = 0; i < dustCount; i++) {
@@ -120,15 +130,39 @@ for (let i = 0; i < dustCount; i++) {
   dustPositions[i * 3 + 2] = Math.sin(a) * r;
 
   const spark = Math.random() < 0.06;
-  dustColor.setHSL(0.965 + Math.random() * 0.02, 0.9, spark ? 0.75 : 0.2 + Math.random() * 0.16);
-  dustColors[i * 3] = dustColor.r;
-  dustColors[i * 3 + 1] = dustColor.g;
-  dustColors[i * 3 + 2] = dustColor.b;
+  dustHueOffset[i] = Math.random() * 0.02;
+  dustLight[i] = spark ? 0.75 : 0.2 + Math.random() * 0.16;
+  dustSpark[i] = spark ? 1 : 0;
 }
 
 const dustGeometry = new THREE.BufferGeometry();
 dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
 dustGeometry.setAttribute('color', new THREE.BufferAttribute(dustColors, 3));
+
+/** Recolour the ambient dust so it belongs to the chosen rose. */
+function applyDustColor(key) {
+  const palette = paletteEntry(key);
+  const isRed = palette.key === 'red';
+  const saturation = isRed ? 0.9 : palette.key === 'white' ? 0.07 : Math.min(0.95, palette.sat);
+
+  for (let i = 0; i < dustCount; i++) {
+    const hue = (isRed ? 0.965 : palette.hue) + dustHueOffset[i];
+    let light = dustLight[i];
+    if (!isRed) {
+      light *= 0.82 + palette.val * 0.22;
+      if (palette.key === 'white') light += 0.16;
+      if (dustSpark[i]) light += 0.05;
+      light = Math.min(0.9, light);
+    }
+    dustColor.setHSL(((hue % 1) + 1) % 1, saturation, light);
+    dustColors[i * 3] = dustColor.r;
+    dustColors[i * 3 + 1] = dustColor.g;
+    dustColors[i * 3 + 2] = dustColor.b;
+  }
+  dustGeometry.attributes.color.needsUpdate = true;
+}
+
+applyDustColor(DEFAULT_COLOR);
 
 const dustMaterial = new THREE.PointsMaterial({
   size: 0.018,
@@ -173,6 +207,21 @@ function toggle() {
 
 function setWilt(value) {
   state.wiltTarget = clamp(Number(value) || 0, 0, 1);
+}
+
+let currentColor = DEFAULT_COLOR;
+
+/** Switch the whole scene to a palette entry without rebuilding geometry. */
+function setColor(value) {
+  const palette = paletteEntry(value);
+  if (palette.key === currentColor) return;
+  currentColor = palette.key;
+
+  uniforms.uTintMix.value = palette.key === 'red' ? 0 : 1;
+  uniforms.uTintHue.value = palette.hue;
+  uniforms.uTintSat.value = palette.sat;
+  uniforms.uTintVal.value = palette.val;
+  applyDustColor(palette.key);
 }
 
 btn.addEventListener('click', toggle);
@@ -272,6 +321,6 @@ function animate() {
 animate();
 
 /* handy for tweaking the composition while developing */
-window.__rose = { camera, controls, scene, state, uniforms, bloom, material, setWilt };
+window.__rose = { camera, controls, scene, state, uniforms, bloom, material, setWilt, setColor };
 
-initUI({ setWilt });
+initUI({ setWilt, setColor });
