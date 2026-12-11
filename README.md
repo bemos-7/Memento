@@ -73,6 +73,7 @@ web/                статический фронтенд (Cloudflare Pages)
   palette.js        палитра роз и параметры оттенка
   api.js config.js  клиент API и адрес бэкенда
   serve.py          локальный сервер с SPA-fallback и прокси /api
+  Dockerfile        образ nginx с фронтендом и прокси /api
 docs/               скриншоты для README
 deploy/             nginx.conf для веб-контейнера и пример cloudflared
 docker-compose.yml  API + web + том данных + опциональный cloudflared
@@ -206,8 +207,8 @@ curl http://127.0.0.1:8000/api/health
 
 SQLite лежит в именованном томе `memento-data`. API-контейнер работает не от
 root, с `read_only`, без capabilities; веб-контейнер — тоже read-only и без
-capabilities. `web/` смонтирован в nginx, поэтому правки фронтенда подхватываются
-без пересборки, а для изменений бэкенда нужен `docker compose up -d --build`.
+capabilities. Фронтенд копируется в образ nginx при сборке, поэтому после правок
+`web/` нужен `docker compose up -d --build` — он пересоберёт и API, и веб.
 
 **Portainer на UmbrelOS:**
 
