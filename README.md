@@ -187,7 +187,7 @@ curl -X POST http://127.0.0.1:8000/api/gifts \
 - **Защита.** Ограничения размера тела и частоты запросов, CORS-allowlist,
   security-заголовки, неподбираемые id, отсутствие регистрации и cookies.
 
-## Docker Compose / UmbrelOS / Portainer
+## Docker Compose
 
 Соберите и запустите локально:
 
@@ -210,18 +210,10 @@ root, с `read_only`, без capabilities; веб-контейнер — тож�
 capabilities. Фронтенд копируется в образ nginx при сборке, поэтому после правок
 `web/` нужен `docker compose up -d --build` — он пересоберёт и API, и веб.
 
-**Portainer на UmbrelOS:**
-
-1. Stacks → **Add stack** → **Repository**.
-2. Репозиторий `https://github.com/bemos-7/Memento`, ветка `main`,
-   compose path `docker-compose.yml`.
-3. В **Environment variables** задайте значения из `.env.example`
-   (как минимум `ALLOWED_ORIGINS`; при необходимости `ADMIN_API_KEY`).
-4. Deploy the stack. Сайт откроется на `8080`, API — на `8000`.
-5. Проверьте `http://<umbrel-ip>:8080` и `http://<umbrel-ip>:8000/api/health`.
-
-Portainer соберёт образ из `backend/` при первом деплое. Обновление — redeploy
-стека после `git push`.
+**Если используете Portainer:** создайте stack из этого репозитория
+(**Repository** → ветка `main`, compose path `docker-compose.yml`) и задайте
+переменные из `.env.example`. Portainer соберёт образы при первом деплое;
+обновление — redeploy стека после `git push`.
 
 ## Публичный API через Cloudflare Tunnel
 
@@ -230,7 +222,7 @@ Portainer соберёт образ из `backend/` при первом депл
 1. Zero Trust → Networks → Tunnels → Create tunnel → Docker. Скопируйте токен.
 2. Public hostname: например `api.example.com`, service `http://api:8000`
    (имя сервиса внутри стека).
-3. В Portainer добавьте переменные:
+3. В переменные окружения стека добавьте:
    `CLOUDFLARE_TUNNEL_TOKEN=<токен>` и `COMPOSE_PROFILES=tunnel`.
 4. Redeploy. Проверьте `https://api.example.com/api/health`.
 
